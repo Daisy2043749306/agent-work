@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 import pandas as pd
 
@@ -41,6 +41,60 @@ def _hits_title(hit_titles: List[str], gold: str) -> bool:
         if _norm(title) == gold:
             return True
     return any(gold and gold in _norm(title) for title in hit_titles)
+
+
+def _rank(ranking: List[str], gold: str) -> Optional[int]:
+    """1-based rank of `gold` in a full ranking, or None when it never matched."""
+    for index, title in enumerate(ranking, 1):
+        if _norm(title) == gold:
+            return index
+    for index, title in enumerate(ranking, 1):
+        if gold and gold in _norm(title):
+            return index
+    return None
+
+
+def rank_stats(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Where do the gold paragraphs land when the whole candidate set is ranked?
+
+    A multi-hop question needs every hop. The best-ranked gold paragraph is
+    usually inside the retrieval window; the worst-ranked one is what decides
+    whether the question is answerable at all.
+    """
+    best_ranks: List[int] = []
+    worst_ranks: List[int] = []
+    worst_outside_top4 = 0
+    worst_unranked = 0
+    n = 0
+    for item in items:
+        gold = _gold_titles(item)
+        if not gold:
+            continue
+        n += 1
+        ranking = [paragraph["title"] for paragraph in
+                   search(item["question"], item["paragraphs"], k=len(item["paragraphs"]))]
+        ranks = [_rank(ranking, title) for title in gold]
+        found = [rank for rank in ranks if rank is not None]
+        if not found:
+            worst_unranked += 1
+            worst_outside_top4 += 1
+            continue
+        best_ranks.append(min(found))
+        if len(found) < len(gold):
+            worst_unranked += 1
+            worst_outside_top4 += 1
+            continue
+        worst = max(found)
+        worst_ranks.append(worst)
+        if worst > 4:
+            worst_outside_top4 += 1
+    return {
+        "n": n,
+        "mean_rank_best": round(sum(best_ranks) / max(len(best_ranks), 1), 2),
+        "mean_rank_worst": round(sum(worst_ranks) / max(len(worst_ranks), 1), 2),
+        "frac_worst_outside_top4": round(worst_outside_top4 / max(n, 1), 4),
+        "frac_worst_unranked": round(worst_unranked / max(n, 1), 4),
+    }
 
 
 def main() -> None:
@@ -97,7 +151,16 @@ def main() -> None:
     frame.to_csv(RESULTS_DIR / "recall.csv", index=False)
     pd.set_option("display.width", 200)
     print(frame.to_string(index=False))
-    print(f"\nwrote {RESULTS_DIR / 'recall.csv'}")
+
+    rank_rows = []
+    for dataset in ["hotpotqa", "2wiki"]:
+        stats = rank_stats(data_module.load(dataset, limit=LIMIT, seed=0))
+        rank_rows.append({"dataset": dataset, **stats})
+    ranks = pd.DataFrame(rank_rows)
+    ranks.to_csv(RESULTS_DIR / "recall_ranks.csv", index=False)
+    print()
+    print(ranks.to_string(index=False))
+    print(f"\nwrote {RESULTS_DIR / 'recall.csv'} and {RESULTS_DIR / 'recall_ranks.csv'}")
 
 
 if __name__ == "__main__":

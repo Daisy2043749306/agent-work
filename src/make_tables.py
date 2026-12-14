@@ -223,7 +223,7 @@ def _recall_table() -> str:
     lines = [
         "\\begin{tabular}{llrrrr}",
         "\\toprule",
-        "Dataset & top-$k$ & Recall & Complete & EM$_{\\uparrow}$ & EM$_{\\downarrow}$ \\\\",
+        "Dataset & top-$k$ & Recall \\% & Complete \\% & EM$_{\\uparrow}$ & EM$_{\\downarrow}$ \\\\",
         "\\midrule",
     ]
     previous = None
@@ -240,6 +240,63 @@ def _recall_table() -> str:
             f"{float(row['all_gold_rate']) * 100:.1f} & {found} & "
             f"{float(row['em_gold_missing']) * 100:.1f} \\\\"
         )
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines)
+
+
+def _rank_table() -> str:
+    path = RESULTS_DIR / "recall_ranks.csv"
+    if not path.exists():
+        return ""
+    frame = pd.read_csv(path)
+    lines = [
+        "\\begin{tabular}{lrrrr}",
+        "\\toprule",
+        "Dataset & Best gold & Worst gold & Worst $>4$ (\\%) & Unranked (\\%) \\\\",
+        "\\midrule",
+    ]
+    for _, row in frame.iterrows():
+        lines.append(
+            f"{DATASET_NAMES[row['dataset']]} & {float(row['mean_rank_best']):.2f} & "
+            f"{float(row['mean_rank_worst']):.2f} & "
+            f"{float(row['frac_worst_outside_top4']) * 100:.1f} & "
+            f"{float(row['frac_worst_unranked']) * 100:.1f} \\\\"
+        )
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines)
+
+
+def _react_budget_table(frame: pd.DataFrame) -> str:
+    """Mean calls and budget-exhaustion rate per ReAct step budget.
+
+    An item exhausts its budget when the loop needed the extra forced-answer
+    call, i.e. when the number of calls exceeds the step budget.
+    """
+    subset = frame[(frame["scaffold"] == "react") & (frame["temperature"] == 0.0)
+                   & (frame["seed"] == 0) & (~frame["error"])]
+    if subset.empty:
+        return ""
+    lines = [
+        "\\begin{tabular}{lrrrr}",
+        "\\toprule",
+        " & \\multicolumn{2}{c}{HotpotQA} & \\multicolumn{2}{c}{2Wiki} \\\\",
+        "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}",
+        "Step budget & Calls/q & Exhausted (\\%) & Calls/q & Exhausted (\\%) \\\\",
+        "\\midrule",
+    ]
+    for steps in [2, 3, 5, 8]:
+        params = "{}" if steps == 5 else json.dumps({"max_steps": steps}, sort_keys=True)
+        cells = []
+        for dataset in ["hotpotqa", "2wiki"]:
+            cell = subset[(subset["dataset"] == dataset) & (subset["params"] == params)]
+            if cell.empty:
+                cells += ["--", "--"]
+                continue
+            cells += [f"{float(cell['calls'].mean()):.2f}",
+                      f"{float((cell['calls'] > steps).mean()) * 100:.1f}"]
+        marker = "\\textbf{" if steps == 5 else ""
+        close = "}" if marker else ""
+        lines.append(f"{marker}{steps}{close} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(lines)
 
@@ -309,7 +366,9 @@ def main() -> None:
         written.append("robustness.tex")
 
     for name, table in [("recall.tex", _recall_table()),
+                        ("gold_rank.tex", _rank_table()),
                         ("oracle.tex", _oracle_table(summary)),
+                        ("react_budget.tex", _react_budget_table(frame)),
                         ("ablations.tex", _ablation_combined(summary))]:
         if table:
             (TABLE_DIR / name).write_text(table + "\n", encoding="utf-8")

@@ -1,0 +1,15 @@
+dataset,scaffold,n,diff_s1_vs_s0,diff_s2_vs_s0,tokens_s0,tokens_s1,tokens_s2
+2wiki,cot_full,100,13,11,99068,99068,99068
+2wiki,direct_full,100,12,16,98968,98968,98968
+2wiki,plan_execute,100,29,30,69822,68617,68374
+2wiki,react,100,41,43,167917,158056,159377
+2wiki,reflexion,100,12,9,310281,309373,309526
+2wiki,retrieve_cot,100,39,37,18957,18957,18957
+2wiki,self_consistency,100,6,8,495340,495340,495340
+hotpotqa,cot_full,100,12,12,141087,141087,141087
+hotpotqa,direct_full,100,8,8,140988,140988,140988
+hotpotqa,plan_execute,100,22,27,78750,77268,77957
+hotpotqa,react,100,22,26,90316,86850,93007
+hotpotqa,reflexion,100,12,13,432771,432569,433178
+hotpotqa,retrieve_cot,100,20,24,25923,25923,25923
+hotpotqa,self_consistency,100,11,7,705435,705435,705435

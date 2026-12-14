@@ -7,7 +7,7 @@ Retrieve→CoT, ReAct, Plan-and-Execute, Self-Consistency, Reflexion — under a
 single model (DeepSeek-V4.1-Flash, thinking mode disabled), a single
 environment (document titles plus a deterministic lexical `search`/`read`), and
 a single item set, on HotpotQA (distractor), 2WikiMultihopQA and GSM8K, 200
-questions each. 12,000 runs, 36,128 API calls, CNY 35.45.
+questions each. 13,200 runs, 39,424 API calls, CNY 37.24.
 
 Headline result: nothing beats one CoT call over the full evidence. Reflexion
 and Self-Consistency match it with no significant difference at 2.1–3.0× and
@@ -58,9 +58,9 @@ python src/run.py --datasets hotpotqa,2wiki --scaffolds retrieve_cot \
 python src/run.py --datasets hotpotqa,2wiki --scaffolds plan_execute \
     --params '{"max_subquestions":1}' --limit 200    # also 2
 
-# robustness: 5 scaffolds x 2 datasets x 3 seeds x 100 questions at T=0.7
+# robustness: all 7 scaffolds x 2 datasets x 3 seeds x 100 questions at T=0.7
 python src/run.py --datasets hotpotqa,2wiki \
-    --scaffolds direct_full,cot_full,react,self_consistency,reflexion \
+    --scaffolds direct_full,cot_full,retrieve_cot,react,plan_execute,self_consistency,reflexion \
     --limit 100 --seeds 0,1,2 --params '{"temperature":0.7}' --tag t07
 
 # retrieval diagnostic: CoT over the gold supporting paragraphs

@@ -40,6 +40,7 @@ def load_runs() -> pd.DataFrame:
                 "params": json.dumps(record.get("params") or {}, sort_keys=True),
                 "primary": record["primary"],
                 "secondary": record["secondary"],
+                "prediction": record.get("prediction", ""),
                 "calls": record["calls"],
                 "wall_s": record.get("wall_s", 0.0),
                 "prompt_tokens": usage.get("prompt_tokens", 0),
@@ -138,6 +139,62 @@ def plot_scaffold_bars(summary: pd.DataFrame) -> None:
     plt.close(axis.figure)
 
 
+def write_totals(frame: pd.DataFrame) -> None:
+    """Aggregate counters behind the totals quoted in the paper (Section 4.3)."""
+    totals = pd.DataFrame([{
+        "runs": len(frame),
+        "errors": int(frame["error"].sum()),
+        "calls": int(frame["calls"].sum()),
+        "prompt_tokens": int(frame["prompt_tokens"].sum()),
+        "completion_tokens": int(frame["completion_tokens"].sum()),
+        "cost_cny": round(float(frame["cost_cny"].sum()), 3),
+        "wall_hours": round(float(frame["wall_s"].sum()) / 3600, 2),
+    }])
+    totals.to_csv(RESULTS_DIR / "totals.csv", index=False)
+
+
+def write_cost_spread(frame: pd.DataFrame) -> None:
+    """Seed-to-seed variation of mean per-question cost in the T=0.7 sweep.
+
+    Cost is a deterministic function of the provider's token counts, so the only
+    source of variation is sampling. This bounds how much the cost ratios quoted
+    in the paper can move between seeds.
+    """
+    subset = frame[(frame["params"] == '{"temperature": 0.7}') & (~frame["error"])]
+    if subset.empty:
+        return
+    per_seed = subset.groupby(["dataset", "scaffold", "seed"])["cost_cny"].mean().reset_index()
+    spread = per_seed.groupby(["dataset", "scaffold"])["cost_cny"].agg(["mean", "std"]).reset_index()
+    spread["std"] = spread["std"].fillna(0.0)
+    spread["cv_pct"] = (spread["std"] / spread["mean"] * 100).round(2)
+    spread.to_csv(RESULTS_DIR / "cost_spread.csv", index=False)
+
+
+def write_seed_independence(frame: pd.DataFrame) -> None:
+    """Evidence that the seeds of the T=0.7 sweep are independent samples.
+
+    A cell whose accuracy is identical across seeds is a coincidence, not a
+    cache artefact, if the predictions and the token counts differ.
+    """
+    subset = frame[(frame["params"] == '{"temperature": 0.7}') & (~frame["error"])]
+    if subset.empty:
+        return
+    rows = []
+    for (dataset, scaffold), cell in subset.groupby(["dataset", "scaffold"]):
+        seeds = sorted(cell["seed"].unique())
+        if len(seeds) < 2:
+            continue
+        pivot = cell.pivot_table(index="id", columns="seed", values="prediction", aggfunc="last")
+        tokens = cell.groupby("seed")["prompt_tokens"].sum()
+        entry = {"dataset": dataset, "scaffold": scaffold, "n": len(pivot)}
+        for seed in seeds[1:]:
+            entry[f"diff_s{seed}_vs_s{seeds[0]}"] = int((pivot[seed] != pivot[seeds[0]]).sum())
+        for seed in seeds:
+            entry[f"tokens_s{seed}"] = int(tokens.get(seed, 0))
+        rows.append(entry)
+    pd.DataFrame(rows).to_csv(RESULTS_DIR / "seed_independence.csv", index=False)
+
+
 def main() -> None:
     frame = load_runs()
     if frame.empty:
@@ -148,6 +205,9 @@ def main() -> None:
     summary = summarise(clean)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     summary.to_csv(RESULTS_DIR / "summary.csv", index=False)
+    write_totals(frame)
+    write_cost_spread(frame)
+    write_seed_independence(frame)
     pd.set_option("display.width", 200)
     print(summary.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
     print(f"\ntotal runs={len(frame)} scored={len(clean)} errors={errors} "

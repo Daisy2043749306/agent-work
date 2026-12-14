@@ -51,16 +51,19 @@ $\in\{2,3\}$ (default 1), self-consistency samples $\in\{3,10\}$ (default 5),
 retrieval depth $k\in\{1,4\}$ (default 2), and plan sub-questions
 $\in\{1,2\}$ (default 3). 4{,}400 runs.
 
-\paragraph{Robustness.} 5 scaffolds $\times$ 2 datasets $\times$ 3 seeds
-$\times$ 100 questions at temperature $0.7$, 3{,}000 runs. The 100 questions
+\paragraph{Robustness.} All 7 scaffolds $\times$ 2 datasets $\times$ 3 seeds
+$\times$ 100 questions at temperature $0.7$, 4{,}200 runs. The 100 questions
 are a subset of the main sample, so the sweep varies decoding and seed rather
 than the item set.
 
 \paragraph{Retrieval diagnostic.} Oracle CoT on HotpotQA and 2Wiki, 400 runs.
 
-\paragraph{Totals.} 12{,}000 runs, 0 failures, 36{,}128 API calls, 29.2M
-input tokens and 1.4M output tokens, CNY 35.45 in total, about 7 hours of
-wall-clock time.
+\paragraph{Totals.} 13{,}200 runs, 0 failures, 39{,}424 API calls, 29.8M
+input tokens and 1.5M output tokens, CNY 37.24 in total, about 8 hours of
+wall-clock time. These counters are regenerated into
+\texttt{results/totals.csv} by \texttt{src/analyze.py}; the per-item records,
+including the tool traces of ReAct and Plan-and-Execute, are in
+\texttt{results/runs/*.jsonl}.
 
 \subsection{Prompt policy}
 \label{sec:prompts}
