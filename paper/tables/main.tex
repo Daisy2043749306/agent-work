@@ -1,0 +1,15 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{HotpotQA} & \multicolumn{2}{c}{2Wiki} & \multicolumn{2}{c}{GSM8K} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+Scaffold & EM & CNY/1k & EM & CNY/1k & EM & CNY/1k \\
+\midrule
+Direct (full context) & 61.5 & 2.89 & 60.5 & 2.21 & 75.0 & 0.39 \\
+CoT (full context) & 65.5 & 3.15 & 70.5 & 2.55 & \textbf{97.5} & 0.95 \\
+Retrieve$\rightarrow$CoT & 46.0 & 0.96 & 47.0 & 0.99 & 97.0 & 0.94 \\
+ReAct & 53.5 & 2.01 & 48.0 & 2.93 & 88.0 & 0.72 \\
+Plan-and-Execute & 54.5 & 2.37 & 53.5 & 2.24 & 95.0 & 2.45 \\
+Self-Consistency & \textbf{66.5} & 3.69 & 70.5 & 4.08 & 97.0 & 4.70 \\
+Reflexion & 65.5 & 9.45 & \textbf{71.0} & 7.49 & \textbf{97.5} & 2.03 \\
+\bottomrule
+\end{tabular}

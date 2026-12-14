@@ -1,0 +1,183 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{No scaffold beats one chain-of-thought call}
+\label{sec:main}
+
+\begin{table*}[t]
+\centering
+\caption{Exact match (\%) and cost (CNY per 1000 questions) for the seven
+scaffolds, 200 questions per dataset, greedy decoding except self-consistency
+($T=0.7$). Best accuracy per dataset in bold. No scaffold is significantly
+better than CoT over the full context on any dataset.}
+\label{tab:main}
+\small
+\input{tables/main}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/cost_accuracy.pdf}
+\caption{Accuracy against cost for every scaffold on the three benchmarks. The
+dashed line is the Pareto frontier. The frontier is dominated by the
+single-call scaffolds: on HotpotQA and 2Wiki the cheapest accurate option is
+CoT over the full context, and every point that buys accuracy by retrieving
+costs accuracy instead.}
+\label{fig:cost}
+\end{figure*}
+
+Table~\ref{tab:main} and Figure~\ref{fig:cost} give the main result. A single
+chain-of-thought call over the full candidate set is not beaten by any scaffold
+on any dataset.
+
+Reasoning itself is worth having: dropping the reasoning instruction
+(Direct) costs $4.0$ points on HotpotQA ($p=0.023$), $10.0$ on 2Wiki and
+$22.5$ on GSM8K, where the model must compute rather than look up. That is the
+one intervention that pays for itself everywhere, and it costs one call.
+
+The two scaffolds that see the full context and spend more calls on top of it
+do not improve on it. Self-consistency scores $66.5$/$70.5$/$97.0$ against
+CoT's $65.5$/$70.5$/$97.5$: the differences are $+1.0$, $0.0$ and $-0.5$
+points with $p=0.27$, $1.00$ and $0.74$. Reflexion scores
+$65.5$/$71.0$/$97.5$: differences of $0.0$, $+0.5$ and $0.0$ points with
+$p=1.00$, $0.86$ and $1.00$. Both are therefore statistically
+indistinguishable from one CoT call while costing $1.2$--$5\times$ and
+$2.1$--$3.0\times$ as much.
+
+Every scaffold that retrieves is significantly worse, and the loss is large.
+Retrieve$\rightarrow$CoT loses $19.5$ points on HotpotQA and $23.5$ on 2Wiki
+(both $p<0.001$), ReAct loses $12.0$ and $22.5$, Plan-and-Execute loses $11.0$
+and $17.0$. The pattern is not an artefact of the retrieval tools being
+unavailable: on GSM8K, where the tools return nothing and ReAct degenerates to
+a single call, ReAct still loses $9.5$ points ($p<0.001$) because the action
+grammar and the two-line reply format displace the reasoning that CoT gets for
+free. Plan-and-Execute loses $2.5$ points there ($p=0.014$) at $2.6\times$ the
+cost.
+
+\subsection{The bottleneck is retrieval, not reasoning}
+\label{sec:retrieval}
+
+\begin{table}[t]
+\centering
+\caption{What the deterministic search actually recovers. \emph{Recall} is the
+mean fraction of gold supporting paragraphs returned; \emph{Complete} is the
+fraction of questions for which all gold paragraphs are returned;
+EM$_{\uparrow}$ and EM$_{\downarrow}$ are Retrieve$\rightarrow$CoT accuracy on
+the questions where retrieval was complete and incomplete. $^{\dagger}$ marks
+cells with fewer than 10 complete-retrieval questions.}
+\label{tab:recall}
+\small
+\input{tables/recall}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{The same CoT call under three evidence conditions. Perfect retrieval
+would recover the full-context accuracy at $26$--$50\%$ of the cost; the
+lexical search loses $19.5$ and $23.5$ points. The oracle differs from CoT over
+the full context by $+2.0$ points on both datasets, which is not significant
+($p=0.21$, $p=0.30$).}
+\label{tab:oracle}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{tables/oracle}
+\end{table}
+
+Why would giving a model less evidence hurt so much? Table~\ref{tab:recall}
+answers it directly. At the default depth $k=2$ the search returns on average
+$50.0\%$ of the gold paragraphs on HotpotQA and $23.5\%$ on 2Wiki, and it
+returns \emph{all} of them for only $19.0\%$ and $3.0\%$ of questions. A
+multi-hop question whose second hop is missing is unanswerable from the
+retrieved text, and the model answers anyway. On the questions where retrieval
+is complete, Retrieve$\rightarrow$CoT scores $60.5$ and $66.7$; on the
+questions where it is not, $42.6$ and $46.4$. The scaffold is not reasoning
+badly---it is reasoning about the wrong paragraphs.
+
+Retrieval depth is not the fix. Raising $k$ to $4$ lifts complete recovery to
+$42.5\%$ and $9.5\%$ and accuracy to $52.5$ and $50.0$, still $13.0$ and
+$20.5$ points below CoT over the full context, because a lexical overlap score
+ranks the second hop of a bridge question far below the first.
+
+Table~\ref{tab:oracle} closes the argument. Give the same CoT call the gold
+supporting paragraphs instead of the candidate set and it scores $67.5$ on
+HotpotQA and $72.5$ on 2Wiki---$2.0$ points \emph{above} the full-context
+condition on both datasets, a difference that is not significant, at $26\%$ and
+$50\%$ of its cost. Perfect retrieval is worth about $+2$ points and a large
+cost saving. Imperfect retrieval, which is what a scaffold actually gets, costs
+$19.5$ to $23.5$ points. The entire gap between the retrieval-driven scaffolds
+and CoT is attributable to evidence selection, and none of it to the reasoning
+structure those scaffolds add.
+
+\subsection{Where the extra budget goes}
+\label{sec:ablations}
+
+\begin{table}[t]
+\centering
+\caption{Ablations, 200 questions per dataset. The bold setting is the default
+used in Table~\ref{tab:main}. More ReAct steps, more reflection rounds and
+more samples all buy cost without accuracy; more retrieval depth and more
+sub-questions help, but not enough to close the gap to CoT.}
+\label{tab:ablations}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{tables/ablations}
+\end{table}
+
+Table~\ref{tab:ablations} sweeps the one knob each scaffold actually exposes.
+
+\paragraph{ReAct step budget.} Accuracy falls monotonically as the budget
+grows: $62.0 \rightarrow 55.0 \rightarrow 53.5 \rightarrow 53.5$ on HotpotQA
+and $59.0 \rightarrow 52.0 \rightarrow 48.0 \rightarrow 48.0$ on 2Wiki for
+$2,3,5,8$ steps, while cost rises. The reason is visible in the traces: the
+loop terminates on its own. With a five-step budget the agent uses $2.6$ calls
+on HotpotQA and $3.6$ on 2Wiki, and exhausts the budget on only $0.5\%$ and
+$5.0\%$ of questions; at eight steps exhaustion drops to $0.0\%$ and $1.0\%$.
+The extra budget is not spent on longer reasoning---it is spent on further
+searches that pull in distractors before the agent commits. The best
+configuration is the tightest one, where $51.5\%$ and $88.0\%$ of questions hit
+the cap and are forced to answer from what they already have.
+
+\paragraph{Reflexion rounds.} One round is as good as three: $65.5$,
+$63.5$, $64.5$ on HotpotQA and $71.0$ flat on 2Wiki, while cost rises from
+CNY $9.45$ to $12.83$ per 1000 questions. The critic finds nothing that
+changes the outcome, which is what one expects when the failure mode is missing
+evidence rather than a faulty inference step---a critique cannot recover a
+paragraph the model never saw.
+
+\paragraph{Self-consistency samples.} Three samples are enough: $66.0$,
+$66.5$, $66.5$ on HotpotQA and $71.0$, $70.5$, $71.5$ on 2Wiki for $3,5,10$
+samples, at $2.23$, $3.69$ and $7.35$ CNY per 1000 questions. Voting over
+chains that all read the same evidence converges quickly; the marginal sample
+buys a fraction of a point.
+
+\paragraph{Retrieval depth.} Non-monotone and far below the full-context
+condition at every depth: $45.5$, $46.0$, $52.5$ on HotpotQA and $51.0$,
+$47.0$, $50.0$ on 2Wiki for $k=1,2,4$.
+
+\paragraph{Decomposition.} Plan-and-Execute improves with more sub-questions
+but plateaus: $47.0 \rightarrow 56.0 \rightarrow 54.5$ on HotpotQA and
+$42.0 \rightarrow 51.0 \rightarrow 53.5$ on 2Wiki for $1,2,3$ sub-questions.
+Each sub-question is answered from its own retrieval, so the decomposition
+inherits the retrieval recall of Table~\ref{tab:recall} and cannot exceed it.
+
+\subsection{Robustness to temperature and seed}
+\label{sec:robust}
+
+\begin{table}[t]
+\centering
+\caption{Accuracy (\%) at temperature $0.7$, mean $\pm$ standard deviation
+over three seeds, 100 questions per dataset. The ordering of the main
+comparison is unchanged. Absolute values differ from Table~\ref{tab:main}
+because this sweep uses a 100-question subset.}
+\label{tab:robust}
+\small
+\input{tables/robustness}
+\end{table}
+
+Table~\ref{tab:robust} repeats five scaffolds at temperature $0.7$ with three
+seeds. The ranking is unchanged: CoT, self-consistency and Reflexion are within
+noise of each other, and ReAct remains the worst, $4.3$ points below CoT on
+HotpotQA and $30.0$ below on 2Wiki. Per-cell standard deviations are at most
+$2.9$ points, so the gaps reported above are not decoding noise. Self-consistency
+is running at its own native temperature here and still does not separate from
+a single greedy CoT call.

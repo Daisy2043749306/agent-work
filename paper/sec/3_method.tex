@@ -1,0 +1,130 @@
+\section{Method}
+\label{sec:method}
+
+The design goal is that the scaffold is the only thing that varies. Everything
+else---the model, the evidence, the retrieval function, the answer format, the
+scoring, the item set---is fixed and shared.
+
+\subsection{Environment}
+\label{sec:env}
+
+Each item is a question plus a small candidate set of paragraphs, each with a
+title and a text. The environment exposes the evidence in one of two modes.
+
+\paragraph{Full context.} All candidate paragraphs are rendered into the prompt
+as \texttt{[title]} followed by the text. This is the mode used by the
+single-call scaffolds.
+
+\paragraph{Retrieval.} The prompt contains only the \emph{titles} of the
+candidate paragraphs, and the scaffold obtains text through two tools:
+\texttt{search[query]} returns the two highest-scoring paragraphs, and
+\texttt{read[title]} returns one paragraph by title. The agent never sees
+paragraph text it has not asked for.
+
+\paragraph{Retrieval function.} \texttt{search} is deterministic and lexical.
+For a query $q$ and a paragraph $p$, with $c_q(t)$ and $c_p(t)$ the term counts
+of token $t$ in the query and in the title-plus-text of the paragraph,
+\begin{equation}
+  s(q,p)=\frac{\sum_{t\in q}\min\!\big(c_q(t),c_p(t)\big)}
+               {\sqrt{\max\!\big(\sum_{t}c_p(t),1\big)}} ,
+  \label{eq:search}
+\end{equation}
+paragraphs with zero overlap are dropped, ties are broken by the original
+document order, and the top $k$ are returned ($k=2$ unless stated otherwise).
+\texttt{read} matches a title exactly after case-folding and then falls back to
+substring containment.
+
+We deliberately do not use a learned retriever or a web search API. Retrieval
+is a fixed function of the item, so any accuracy difference between two
+retrieval-driven scaffolds comes from how they \emph{use} the tool, not from
+the tool answering differently on different runs. It also means the retrieval
+quality is a measurable constant of the environment rather than a confound, and
+we measure it in Section~\ref{sec:retrieval}.
+
+\paragraph{No-corpus items.} On GSM8K there are no paragraphs: the title list
+is empty and both tools return \emph{(no documents available)}. The scaffolds
+therefore collapse to their reasoning part, which isolates the overhead of the
+control flow from the cost of retrieval.
+
+\subsection{Scaffolds}
+\label{sec:scaffolds}
+
+All seven scaffolds are given the same answer contract---the reply must end
+with a line \texttt{Answer: <answer>}, as short as possible---and the same
+extractor, which takes the last such line and falls back to the last non-empty
+line. Table~\ref{tab:scaffolds} lists the scaffolds, what evidence they see,
+and how many calls they spend.
+
+\begin{table}[t]
+\centering
+\caption{The seven scaffolds, the evidence they are given, mean calls per
+question on HotpotQA (H), 2Wiki (2W) and GSM8K (G), and sampling temperature.
+Calls are measured, not nominal: ReAct terminates on its own \texttt{finish}
+action, and Plan-and-Execute emits a variable number of sub-questions.}
+\label{tab:scaffolds}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/scaffolds}
+\end{table}
+
+\paragraph{Direct.} One call with the full context and no reasoning
+instruction, capped at 96 output tokens. The lower bound on cost.
+
+\paragraph{Chain-of-thought (CoT).} One call with the full context and the
+instruction to reason step by step before answering, capped at 512 output
+tokens. Our reference condition: everything else is compared against it.
+
+\paragraph{Retrieve$\rightarrow$CoT.} One deterministic \texttt{search} with
+the question as query, then one CoT call over the $k$ returned paragraphs. The
+cheapest scaffold that does not read everything.
+
+\paragraph{ReAct.} A thought/action loop over
+\texttt{search}, \texttt{read} and \texttt{finish}, one action per turn, capped
+at $5$ steps; observations are appended to the transcript. If the budget runs
+out, one final call is forced to produce an answer.
+
+\paragraph{Plan-and-Execute.} One call decomposes the question into at most
+three sub-questions; each sub-question triggers a \texttt{search} and one call
+that answers it from the retrieved text; a final call synthesises an answer
+from the sub-answers.
+
+\paragraph{Self-consistency.} $5$ independent CoT samples at temperature $0.7$
+over the full context, with the final answer chosen by majority vote over the
+extracted answers.
+
+\paragraph{Reflexion.} One CoT answer over the full context, then one critique
+call by the same model in a strict-reviewer role, then one revision call that
+sees the question, the evidence, its own attempt and the critique. One round
+by default.
+
+\paragraph{Oracle CoT (diagnostic).} Not part of the comparison: CoT over the
+gold supporting paragraphs only. It measures what perfect retrieval would buy,
+and appears only in Table~\ref{tab:oracle}.
+
+\subsection{Protocol}
+\label{sec:protocol}
+
+\paragraph{Paired items.} Every scaffold in a comparison sees exactly the same
+items, so differences are paired and item difficulty cancels.
+
+\paragraph{Metrics.} Primary metric is exact match after SQuAD-style
+normalisation (lower-casing, punctuation and article removal); token-level F1
+is reported as secondary. On GSM8K the primary metric is numeric match on the
+last number in the reply. We report EM in the tables.
+
+\paragraph{Cost.} Cost is computed from the provider's own token counts for
+every call, at the published off-peak prices (CNY 1.00 per million uncached
+input tokens, CNY 0.02 per million cached input tokens, CNY 4.00 per million
+output tokens), doubled during the provider's peak hours. We report CNY per
+1000 questions, which keeps the table readable; the ratio between two rows is
+the quantity that matters.
+
+\paragraph{Significance.} Comparisons use a paired bootstrap over items
+(10{,}000 resamples) reporting the mean difference, a 95\% confidence interval
+and a two-sided $p$-value.
+
+\paragraph{Reproducibility.} Every API call is cached on disk under a hash of
+(model, messages, temperature, output cap, thinking mode, sampling variant), so
+a re-run never re-bills a request and an interrupted sweep resumes exactly. All
+tables and figures are generated from the run files by scripts in the
+repository; no number in this paper is typed by hand.

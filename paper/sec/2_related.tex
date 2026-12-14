@@ -1,0 +1,14 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Reasoning structure without tools.}
+Chain-of-thought prompting~\cite{wei2022cot} established that a model can improve its own accuracy simply by being asked to reason before answering. Self-consistency~\cite{wang2022selfconsistency} samples several chains and votes, reporting gains on arithmetic and commonsense benchmarks. Plan-and-Solve~\cite{wang2023plansolve} replaces the generic reasoning instruction with an explicit decomposition step. These methods differ in how many calls they spend and what they do between calls, which is precisely the axis we measure.
+
+\paragraph{Reasoning interleaved with acting.}
+ReAct~\cite{yao2022react} couples reasoning traces with external actions, so that the model can gather evidence before committing to an answer. Reflexion~\cite{shinn2023reflexion} adds a verbal critique loop in which the model reviews its own attempt and revises it, reporting gains on decision-making and coding tasks. Both were proposed in environments where the action space is rich (web search, code execution, long-horizon interaction), and both are now applied to question answering as well.
+
+\paragraph{Agent evaluation.}
+Benchmarks such as AgentBench~\cite{liu2023agentbench} evaluate models \emph{as agents} across many environments, and report per-environment accuracy for a range of models. Our question is orthogonal: rather than comparing models, we hold the model fixed and compare the scaffold, and we report cost alongside accuracy so that the comparison is not one-dimensional.
+
+\paragraph{Positioning.}
+The individual proposals above each report a gain over a baseline that differs in prompt, environment, or model. We do not dispute those gains in their original settings. We ask a narrower question that those papers do not answer: when the evidence is already in hand---ten candidate paragraphs, a fixed model, a fixed token budget---does any scaffold still pay for itself? Our answer, measured rather than assumed, is no.

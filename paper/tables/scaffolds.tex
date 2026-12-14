@@ -1,0 +1,15 @@
+\begin{tabular}{llcccc}
+\toprule
+ & & \multicolumn{3}{c}{Calls/q} & \\
+\cmidrule(lr){3-5}
+Scaffold & Evidence & H & 2W & G & $T$ \\
+\midrule
+Direct (full context) & all paragraphs & 1.00 & 1.00 & 1.00 & 0 \\
+CoT (full context) & all paragraphs & 1.00 & 1.00 & 1.00 & 0 \\
+Retrieve$\rightarrow$CoT & search, top-2 & 1.00 & 1.00 & 1.00 & 0 \\
+ReAct & titles + search/read & 2.63 & 3.56 & 1.00 & 0 \\
+Plan-and-Execute & search per sub-question & 4.42 & 4.53 & 4.86 & 0 \\
+Self-Consistency & all paragraphs & 5.00 & 5.00 & 5.00 & 0.7 \\
+Reflexion & all paragraphs & 3.00 & 3.00 & 3.00 & 0 \\
+\bottomrule
+\end{tabular}

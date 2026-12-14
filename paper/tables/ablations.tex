@@ -1,0 +1,28 @@
+\begin{tabular}{llrrrr}
+\toprule
+ & & \multicolumn{2}{c}{HotpotQA} & \multicolumn{2}{c}{2Wiki} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6}
+Scaffold & Setting & EM & CNY/1k & EM & CNY/1k \\
+\midrule
+ReAct & 2 steps & 62.0 & 1.71 & 59.0 & 1.97 \\
+ & 3 steps & 55.0 & 1.95 & 52.0 & 2.54 \\
+ & \textbf{5 steps} & 53.5 & 2.01 & 48.0 & 2.93 \\
+ & 8 steps & 53.5 & 2.01 & 48.0 & 2.99 \\
+\midrule
+Reflexion & \textbf{1 round} & 65.5 & 9.45 & 71.0 & 7.49 \\
+ & 2 rounds & 63.5 & 11.08 & 71.0 & 9.00 \\
+ & 3 rounds & 64.5 & 12.83 & 71.0 & 10.54 \\
+\midrule
+Self-Consistency & 3 samples & 66.0 & 2.23 & 71.0 & 2.45 \\
+ & \textbf{5 samples} & 66.5 & 3.69 & 70.5 & 4.08 \\
+ & 10 samples & 66.5 & 7.35 & 71.5 & 8.20 \\
+\midrule
+Retrieve$\rightarrow$CoT & top-1 & 45.5 & 0.74 & 51.0 & 0.89 \\
+ & \textbf{top-2} & 46.0 & 0.96 & 47.0 & 0.99 \\
+ & top-4 & 52.5 & 1.04 & 50.0 & 0.99 \\
+\midrule
+Plan-and-Execute & 1 sub-q & 47.0 & 1.29 & 42.0 & 1.28 \\
+ & 2 sub-q & 56.0 & 1.98 & 51.0 & 1.85 \\
+ & \textbf{3 sub-q} & 54.5 & 2.37 & 53.5 & 2.24 \\
+\bottomrule
+\end{tabular}

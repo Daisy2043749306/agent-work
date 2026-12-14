@@ -1,0 +1,18 @@
+\section{Introduction}
+\label{sec:intro}
+
+A language model is rarely deployed as a single call. It is wrapped in a scaffold: a loop that interleaves reasoning and acting~\cite{yao2022react}, a planner that decomposes the question before answering~\cite{wang2023plansolve}, a critic that reviews and revises the draft answer~\cite{shinn2023reflexion}, or a sampler that votes over several chains of thought~\cite{wang2022selfconsistency}. Each scaffold was introduced with a reported accuracy gain, and each is now applied by default to new tasks.
+
+What is usually missing from that default is the other axis of the trade: cost. A scaffold that buys two accuracy points for five times the tokens is a different proposition from one that buys them for free, and the two are hard to tell apart from published numbers, because each scaffold is typically evaluated in its own environment, with its own prompt format, its own retrieval stack, and often its own model. The comparison that a practitioner actually needs---same model, same evidence, same decoding, same budget, only the scaffold differs---is rarely run.
+
+We run exactly that comparison. We fix a single model (DeepSeek-V4.1-Flash) with thinking mode disabled, so that the scaffold is the only source of reasoning structure, and we place seven scaffolds in one environment: the agent receives the question and the \emph{titles} of the documents it may consult, and pulls text through a deterministic lexical search or a direct read. We then measure accuracy and cost jointly on three benchmarks---two multi-hop question-answering datasets with ten candidate paragraphs per question~\cite{yang2018hotpotqa,ho2020twowiki} and one grade-school math dataset with no corpus at all~\cite{cobbe2021gsm8k}---for 12{,}000 runs in total.
+
+The results are sharper than we expected. A single chain-of-thought call over the full context is not beaten by anything: reflection and self-consistency match it without a significant difference while costing $2.1$--$3.0\times$ and $1.2$--$5\times$ more, and every retrieval-driven scaffold is significantly worse, by up to $23.5$ accuracy points. The cause is measurable rather than mysterious. At the depth the scaffolds use, our retrieval step returns the complete gold evidence for only $19\%$ of HotpotQA and $3\%$ of 2Wiki questions; hand the same chain-of-thought call the gold paragraphs instead and it matches the full-context accuracy at a fraction of the cost. Ablations show that this is not a tuning artefact. Giving ReAct more steps makes it monotonically worse even though it stops early on its own; giving Reflexion more rounds changes nothing; giving self-consistency more samples saturates at three. The ordering survives a temperature sweep with three seeds per cell.
+
+Our contributions are:
+\begin{itemize}
+  \item A controlled cost--accuracy comparison of seven agent scaffolds under one model, one environment, and one decoding configuration, with paired significance testing on identical items.
+  \item A measurement of why retrieval-driven scaffolding fails when the candidate evidence set is small: the search recovers the full gold evidence for $19\%$ and $3\%$ of questions, while an oracle that supplies the gold evidence matches the full-context baseline, so the bottleneck is retrieval recall rather than reasoning.
+  \item Ablations over step budget, reflection rounds, vote count, retrieval depth, and decomposition granularity, which locate where each scaffold's extra cost goes.
+  \item A robustness check across temperature and seeds, plus a fully reproducible pipeline in which every number in the paper is generated from the run files.
+\end{itemize}

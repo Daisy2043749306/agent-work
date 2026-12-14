@@ -1,0 +1,78 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the result does and does not say.} Our claim is scoped to one
+regime: a fixed model, a closed candidate set of about ten paragraphs, and a
+deterministic retrieval function. In that regime, no scaffold beats a single
+chain-of-thought call over the evidence, and the ones that retrieve are
+significantly worse. This is not a claim that ReAct or Reflexion are bad
+methods. Both were introduced in environments with a rich action space---web
+search, code execution, long-horizon interaction---where the agent must decide
+what to look at because it cannot see everything. Our environment is the
+opposite: everything fits in the prompt, so the decision overhead has no
+information to buy.
+
+\paragraph{The binding constraint is evidence selection.} The oracle condition
+is the sharpest result in the paper. Replacing the candidate set with the gold
+paragraphs makes the same CoT call $2.0$ points better and $3.8\times$ cheaper
+on HotpotQA. That means the ceiling for any retrieval improvement in this
+setting is about $+2$ points over the trivial baseline, while the lexical
+search we actually have sits $19.5$ points below it. Engineering effort spent
+on the retriever is worth an order of magnitude more than effort spent on the
+loop around it---and when the corpus fits in the context window, the best
+retriever is no retriever.
+
+\paragraph{Why more steps make ReAct worse.} The traces rule out the obvious
+explanation. The agent is not running out of budget and being cut off: at five
+steps it uses $2.6$ calls on average and exhausts the budget on $0.5\%$ of
+HotpotQA questions. It finishes early, and giving it more room lets it issue
+further searches whose results are mostly distractors before it commits. A
+tighter budget, which forces an answer from what has been gathered, is the best
+configuration we tested. The lesson generalises: in a small evidence set, a
+loop that decides when to stop is a liability, because the model's stopping
+rule is worse than a hard limit.
+
+\paragraph{Cost.} We report cost in the provider's currency at published
+prices, so absolute numbers will age; the ratios will not. Two of them matter.
+Self-consistency and Reflexion cost $1.2$--$5\times$ and $2.1$--$3\times$ a CoT
+call for differences that are not significant---that is the case for treating
+them as defaults, and it does not hold here. The retrieval-driven scaffolds
+read two paragraphs instead of ten and so cost between $0.30\times$ and
+$1.15\times$ a CoT call on the question-answering sets. That is a real trade,
+but it is only worth taking when the corpus is too large to read, which is
+precisely the case our setting excludes---and the cheap end of that range is the
+least accurate configuration we measured.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+\paragraph{One model.} Every number comes from DeepSeek-V4.1-Flash with
+thinking mode disabled. A model with stronger built-in reasoning has less to
+gain from a scaffold; a weaker one may have more. We expect the ordering of
+the retrieval-driven scaffolds to be stable, because the mechanism we measured
+(Table~\ref{tab:recall}) is a property of the retrieval function, not of the
+model.
+
+\paragraph{Statistical power.} 200 questions per dataset give confidence
+intervals of roughly $\pm 5$ points on a single accuracy, and much tighter
+intervals on paired differences. We only claim the differences that survive the
+paired bootstrap, which is why we describe self-consistency and Reflexion as
+matching CoT rather than as slightly better.
+
+\paragraph{One prompt per scaffold.} We did not tune prompts per scaffold, so
+each scaffold's number is a lower bound on what prompt engineering could
+achieve. We accept this trade because tuning would have made the comparison
+about the tuning budget rather than about the scaffold. The retrieval-recall
+result is unaffected: it is computed from the search function alone.
+
+\paragraph{Weak retrieval by design.} A lexical overlap score is much weaker
+than a dense retriever or a reranker. We chose it so that retrieval is
+deterministic, identical across scaffolds, and exactly reproducible. The oracle
+row bounds what a better retriever could buy in this setting: about $+2$ points
+over reading everything, not enough to reverse the ranking.
+
+\paragraph{Answer format.} All scaffolds share a short-answer contract and are
+scored by exact match, which is strict. A scaffold that produces a correct but
+verbose answer is scored wrong; the shared extractor and normalisation keep this
+constant across scaffolds, but it does mean our absolute numbers are below what
+a human would judge correct.
