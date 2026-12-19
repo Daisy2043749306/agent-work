@@ -240,3 +240,6 @@ paper/*.fls
 paper/*.log
 paper/*.out
 paper/*.synctex.gz
+
+# macOS
+.DS_Store
