@@ -94,6 +94,28 @@ cd paper && latexmk -pdf main.tex
 | `src/recall.py` | offline retrieval-recall diagnostic (no API calls) |
 | `src/make_tables.py` | generates every LaTeX table in `paper/tables/` |
 
+## ARIS workflow
+
+This paper was developed with the ARIS (Auto-Research-In-Sleep) executor +
+independent cross-model reviewer loop:
+
+- The official `dsh-aris@0.1.1` plugin was installed into the DeepSeek Harness
+  web profile (`aris-skills`, `aris-scope-limits`, `aris-codex`).
+- ARIS rejects self-review by the executor's model family, so the reviewer role
+  is served by `Qwen/Qwen3.5-397B-A17B` through
+  `../aris-paper/reviewer-bridge/server.py`, an MCP server implementing the
+  ARIS reviewer contract (`codex` / `codex-reply`, result shaped
+  `{threadId, content}`).
+- Two cross-model review rounds were run against the paper sources, generated
+  tables and result CSVs. Round 1 returned **weak reject** with 2 critical and
+  4 major issues; round 2 returned **weak accept** with no critical issues.
+  The verbatim reviews and the fixes applied are preserved in
+  `paper/reviews/round1.md` and `paper/reviews/round2.md`.
+- Every fix from the reviews is backed by a generated artifact in `results/`
+  (`totals.csv`, `cost_spread.csv`, `recall_ranks.csv`,
+  `seed_independence.csv`) or a generated table in `paper/tables/`
+  (`gold_rank.tex`, `react_budget.tex`).
+
 ## Notes
 
 - Costs are CNY per 1000 questions at the provider's published off-peak prices
